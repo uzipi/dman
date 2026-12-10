@@ -22,9 +22,15 @@
   } catch (e) { /* 忽略 */ }
 
   const BTN_CLASS = 'dman-ext-btn';
-  const ICON = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:-1px">
-    <path d="M8 1v8m0 0L5 6m3 3l3-3M2 12v1a1 1 0 001 1h10a1 1 0 001-1v-1" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>`;
+
+  // 按钮图标用 CSS 背景图，不往 DOM 里插 SVG 源码。
+  // 原因：insertAdjacentHTML/innerHTML 解析 SVG 时，页面若有 CSP 或样式冲突，
+  // 可能渲染异常；而 textContent 只会把 SVG 当纯文本显示出来。
+  // data URI 完全绕开 HTML 解析，表现稳定。
+  const ICON_BG =
+    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' " +
+    "viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M8 1v8m0 0L5 6m3 3l3-3M2 12v1a1 1 0 001 1h10a1 1 0 001-1v-1' " +
+    "stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")";
 
   function isDownloadLike(a) {
     const href = a.getAttribute('href') || '';
@@ -63,7 +69,9 @@
     btn.className = BTN_CLASS;
     btn.href = '#';
     btn.title = title || '用 dman 下载';
-    btn.textContent = ICON;
+    // 图标走 CSS 背景，按钮本身不塞任何文本节点，
+    // 避免在页面上显示出图标源码。
+    btn.setAttribute('aria-label', title || '用 dman 下载');
     Object.assign(btn.style, {
       display: 'inline-flex',
       alignItems: 'center',
@@ -73,11 +81,13 @@
       marginLeft: '4px',
       borderRadius: '3px',
       background: '#2f6fed',
-      color: '#fff',
+      backgroundImage: ICON_BG,
+      backgroundRepeat: 'no-repeat',
+      backgroundPosition: 'center',
+      backgroundSize: '12px 12px',
       textDecoration: 'none',
       verticalAlign: 'middle',
       cursor: 'pointer',
-      fontSize: '12px',
       flexShrink: '0',
     });
     btn.addEventListener('click', (e) => {

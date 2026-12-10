@@ -18,6 +18,17 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, "dist")
 
+# 从 dman/__init__.py 读版本号，保证与程序实际版本一致
+def _read_version() -> str:
+    import re
+    path = os.path.join(ROOT, "dman", "__init__.py")
+    with open(path, encoding="utf-8") as f:
+        m = re.search(r'__version__\s*=\s*["\']([^"\']+)["\']', f.read())
+    return m.group(1) if m else "0.0.0"
+
+
+VERSION = _read_version()
+
 
 def run(cmd, cwd=ROOT):
     print(f"  $ {cmd}")
@@ -43,7 +54,22 @@ def main() -> int:
     shutil.copytree(ext_src, ext_dst)
     print(f"  extension/ → {ext_dst}")
 
-    print("\n=== 4. 生成使用说明 ===")
+    print("\n=== 4. 打包扩展 zip ===")
+    import zipfile
+    zip_name = f"dman-extension-v{VERSION}.zip"
+    zip_path = os.path.join(DIST, zip_name)
+    if os.path.exists(zip_path):
+        os.remove(zip_path)
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+        for root, _, files in os.walk(ext_src):
+            for f in files:
+                p = os.path.join(root, f)
+                # 保留 extension/ 顶层目录，
+                # 用户解压后可直接在浏览器里加载这个文件夹
+                z.write(p, os.path.relpath(p, ROOT))
+    print(f"  {zip_name}  {os.path.getsize(zip_path)/1024:.0f}KB")
+
+    print("\n=== 5. 生成使用说明 ===")
     readme = """dman 下载器 v0.2.1
 ========================
 
