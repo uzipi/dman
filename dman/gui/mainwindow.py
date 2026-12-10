@@ -220,14 +220,32 @@ class DetailDialog(QDialog):
 
     def _refresh(self):
         it = self.item
-        total = human(it.total) if it.total else "未知"
+        # 直接读取内核的实时数据，不依赖 manager.refresh() 的同步结果。
+        # 否则详情窗口打开期间 manager.refresh() 不被触发，
+        # 进度、速度、剩余时间全部停在旧值不更新。
+        core = it._core
+        if core is not None:
+            total = core.total
+            downloaded = core.downloaded
+            speed = core.speed
+            eta = core.eta
+            progress = core.downloaded / max(1, core.total) * 100 if core.total else 0.0
+        else:
+            total = it.total
+            downloaded = it.downloaded
+            speed = it.speed
+            eta = it.eta
+            progress = it.progress
+        total_str = human(total) if total else "未知"
+        speed_str = human(speed) + "/s" if speed > 0 else "—"
+        eta_str = human_time(eta) if eta > 0 else "—"
         self.info.setPlainText(
             f"名称：{it.display_name}\n"
             f"地址：{it.url}\n"
             f"保存位置：{os.path.join(it.out_dir, it.out_name) if it.out_name else it.out_dir}\n"
             f"状态：{it.state}\n"
-            f"进度：{human(it.downloaded)} / {total}  ({it.progress:.1f}%)\n"
-            f"速度：{human(it.speed)}/s    剩余：{human_time(it.eta)}\n"
+            f"进度：{human(downloaded)} / {total_str}  ({progress:.1f}%)\n"
+            f"速度：{speed_str}    剩余：{eta_str}\n"
             f"连接数：{it.connections}    限速：{human(it.rate) + '/s' if it.rate else '不限'}"
         )
         self.log.setPlainText("\n".join(it.log_lines[-300:]))
@@ -436,6 +454,20 @@ class MainWindow(QMainWindow):
         self.table.setColumnWidth(COL_STATE, 100)
         self.table.setColumnWidth(COL_PATH, 320)
         root.addWidget(self.table, 1)
+
+        # 每条连接的进度窗口：显示当前进行中任务的每条下载连接进度与速度
+        self.conn_table = QTableWidget(0, 3)
+        self.conn_table.setHorizontalHeaderLabels(["连接", "已下载", "速度"])
+        self.conn_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        hc = self.conn_table.horizontalHeader()
+        for col in (0, 1, 2):
+            hc.setSectionResizeMode(col, QHeaderView.Interactive)
+        hc.setStretchLastSection(True)
+        self.conn_table.setColumnWidth(0, 120)
+        self.conn_table.setColumnWidth(1, 140)
+        self.conn_table.setColumnWidth(2, 140)
+        self.conn_table.setAlternatingRowColors(True)
+        root.addWidget(self.conn_table, 1)
 
         # 底部状态栏
         bottom = QHBoxLayout()
@@ -727,6 +759,70 @@ class MainWindow(QMainWindow):
             f"任务 {len(tasks)} 个    进行中 {running}    已完成 {done}    总速度 {human(total_speed)}/s"
         )
         self.status.setText("就绪" if not tasks else f"共 {len(tasks)} 个任务")
+        self._refresh_conn_table()
+
+    def _refresh_conn_table(self):
+        """把每条下载连接的进度与速度反映到下方的连接表格。
+
+        只统计当前进行中任务里正在被下载的段：按 owner（worker_id）分组，
+        每条连接的已下载字节数与实测速率。完成后或取消后清空表格。
+        """
+        tasks = self.manager.all_tasks()
+        # 收集所有进行中任务的连接数据
+        rows = []
+        for item in tasks:
+            if item.state != TaskState.RUNNING:
+                continue
+            core = item._core
+            if core is None:
+                continue
+            # 按 owner 分组统计每条连接的进度
+            conn_done: dict[int, int] = {}
+            conn_rate: dict[int, float] = {}
+            for c in core.chunks:
+                if c.owner is None or c.complete:
+                    continue
+                cid = c.owner
+                conn_done[cid] = conn_done.get(cid, 0) + c.done
+                # 速率取该连接实测过的最高速率（用于动态重划的基准）
+                peak = core._conn_peak.get(cid, 0.0)
+                if peak > 0:
+                    conn_rate[cid] = peak
+            # 按 worker_id 排序，构造表格行
+            ids = sorted(conn_done.keys())
+            for cid in ids:
+                done = conn_done[cid]
+                rate = conn_rate.get(cid, 0.0)
+                # 该连接负责的段总大小（用于算百分比）
+                seg_total = 0
+                for c in core.chunks:
+                    if c.owner == cid and not c.complete:
+                        seg_total += c.size
+                pct = done / max(1, seg_total) * 100 if seg_total else 0.0
+                rows.append((cid, done, rate, pct))
+        self.conn_table.setRowCount(len(rows))
+        for row, (cid, done, rate, pct) in enumerate(rows):
+            self._set_conn_row(row, cid, done, rate, pct)
+
+    def _set_conn_row(self, row: int, cid: int, done: int, rate: float, pct: float):
+        def put(col: int, text: str):
+            cell = self.conn_table.item(row, col)
+            if cell is None:
+                cell = QTableWidgetItem()
+                self.conn_table.setItem(row, col, cell)
+            if cell.text() != text:
+                cell.setText(text)
+            return cell
+
+        # 连接编号（从 1 起，便于用户辨认）
+        put(0, f"连接 {cid + 1}")
+        # 已下载字节数
+        put(1, human(done))
+        # 速度（实测最高速率）
+        speed_text = human(rate) + "/s" if rate > 0 else "—"
+        if rate > 0:
+            speed_text += f"  ({pct:.1f}%)"
+        put(2, speed_text)
 
     def _set_row(self, row: int, item: TaskItem):
         def put(col: int, text: str):

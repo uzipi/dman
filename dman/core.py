@@ -28,6 +28,33 @@ DEFAULT_UA = (
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
+# ---------------------------------------------------------------- 状态文件集中存放
+# 原来每个下载任务在下载文件目录里生成一个 XXXX.dman.json，影响文件夹美观度。
+# 改为放到 dman 运行时所在目录的统一文件里：用 __file__ 定位运行目录，
+# 在该目录下创建一个集中的 .dman.json，所有任务的续传进度都存进去。
+
+_STATE_FILE_NAME = ".dman.json"
+
+
+def get_state_dir() -> str:
+    """状态文件存放目录：dman 运行时所在目录（由 __file__ 定位）。
+
+    若环境变量 DMAN_STATE_DIR 被设置，则用该目录替代。
+    """
+    base = os.environ.get("DMAN_STATE_DIR")
+    if base:
+        return base
+    # 用 __file__ 定位到 dman 包所在目录的上一级（项目根目录）
+    pkg_dir = os.path.dirname(os.path.abspath(__file__))
+    project_dir = os.path.dirname(pkg_dir)
+    os.makedirs(project_dir, exist_ok=True)
+    return project_dir
+
+
+def get_state_path() -> str:
+    """集中状态文件路径：运行目录下的 .dman.json。"""
+    return os.path.join(get_state_dir(), _STATE_FILE_NAME)
+
 
 # ---------------------------------------------------------------- 限速令牌桶
 
@@ -324,7 +351,9 @@ class DownloadTask:
         self.on_progress = on_progress
         self.log = log or (lambda m: None)
 
-        self.state_path = out_path + ".dman.json"
+        # 状态文件集中存放：不再在每个下载文件目录里生成 XXXX.dman.json，
+        # 改为放到运行目录的统一 .dman.json 里。
+        self.state_path = get_state_path()
         self.probe: Optional[Probe] = None
         self.chunks: list[Chunk] = []
         self.downloaded = 0
@@ -349,6 +378,8 @@ class DownloadTask:
         self._rebalance_count = 0
 
     # ------------------------------------------------------------ 状态持久化
+    # 集中存放：不再在每个下载文件目录里生成 XXXX.dman.json，
+    # 改为放到运行目录的统一 .dman.json 里，按 url 作键。
 
     def _save_state(self) -> None:
         if self.probe is None:
@@ -364,23 +395,32 @@ class DownloadTask:
             "downloaded": self.downloaded,
             "chunks": [c.to_dict() for c in self.chunks],
         }
+        # 集中文件里按 url 作键，多个任务共用同一个文件。
+        # 原子替换：临时文件写完再 os.replace，避免写一半被读到。
+        existing = self._load_all_states()
+        existing[self.url] = data
         tmp = self.state_path + ".tmp"
         try:
             with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(data, f)
+                json.dump(existing, f)
             os.replace(tmp, self.state_path)
         except OSError:
             pass
 
-    def _load_state(self) -> bool:
+    def _load_all_states(self) -> dict:
+        """读取集中状态文件里所有任务的进度。"""
         if not os.path.exists(self.state_path):
-            return False
+            return {}
         try:
             with open(self.state_path, encoding="utf-8") as f:
-                data = json.load(f)
+                return json.load(f)
         except (OSError, ValueError):
-            return False
-        if data.get("url") != self.url:
+            return {}
+
+    def _load_state(self) -> bool:
+        states = self._load_all_states()
+        data = states.get(self.url)
+        if data is None:
             return False
         self.total = data.get("size", 0)
         self.chunks = [Chunk.from_dict(c) for c in data.get("chunks", [])]
@@ -714,7 +754,9 @@ class DownloadTask:
             # 若调用方未指定文件名，用探测结果定名（保证续传时路径一致）
             if not self.out_path:
                 self.out_path = os.path.join(self.out_dir, self.probe.filename)
-            self.state_path = self.out_path + ".dman.json"
+            # 状态文件集中存放：运行目录下的统一 .dman.json。
+            # 不再在每个下载文件目录里生成 XXXX.dman.json，影响文件夹美观度。
+            # 每个任务用 url 作为键，存入集中文件里。
 
             resumed = self._load_state()
             if resumed and self.probe.size != self.total:

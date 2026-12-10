@@ -33,6 +33,8 @@ exe_e2e_out/
 srv_test_out/
 ext_e2e_out/
 v021_out/
+v023_out/
+v023_dbg/
 cancel_dbg/
 testdata/
 *.dman.json

@@ -15,7 +15,7 @@ import os
 import sys
 import time
 
-from .core import DownloadTask
+from .core import DownloadTask, get_state_path
 
 
 def human(n: float) -> str:
@@ -120,8 +120,16 @@ def download_one(url: str, args) -> bool:
 
     if ok:
         print(f"✓ {task.out_path}  {human(task.total)}  用时 {time.monotonic() - task.started_at:.1f}s")
+        # 状态文件集中存放：不再删除下载目录里的 XXXX.dman.json，
+        # 改为从集中文件里移除该任务的记录。
         try:
-            os.remove(task.state_path)
+            states = task._load_all_states()
+            states.pop(task.url, None)
+            tmp = get_state_path() + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                import json
+                json.dump(states, f)
+            os.replace(tmp, get_state_path())
         except OSError:
             pass
         return True

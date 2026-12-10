@@ -52,7 +52,7 @@ def main() -> int:
     print("=== 1. 健康检查（无需 token）===")
     code, d = req(f"{base}/api/health")
     check("健康检查返回 200", code == 200, f"HTTP {code}")
-    check("返回版本号", d.get("version") == "0.2.1", d.get("version"))
+    check("返回版本号", d.get("version") == "0.2.3", d.get("version"))
 
     print("\n=== 2. token 校验 ===")
     code, d = req(f"{base}/api/status")

@@ -70,7 +70,7 @@ def main() -> int:
     print(f"  {zip_name}  {os.path.getsize(zip_path)/1024:.0f}KB")
 
     print("\n=== 5. 生成使用说明 ===")
-    readme = """dman 下载器 v0.2.1
+    readme = f"""dman 下载器 v{VERSION}
 ========================
 
 一、启动程序
@@ -94,6 +94,10 @@ def main() -> int:
 四、命令行用法
    dman.exe <网址> -c 8 -d D:\\downloads
    dman.exe -i urls.txt -d D:\\downloads
+
+五、进度文件集中存放
+   每个下载任务的续传进度不再散落在下载目录里，
+   改为统一存放到 dman.exe 运行时所在目录的 .dman.json 里。
 """
     with open(os.path.join(DIST, "使用说明.txt"), "w", encoding="utf-8") as f:
         f.write(readme)

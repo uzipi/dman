@@ -229,7 +229,9 @@ class _Handler(BaseHTTPRequestHandler):
             "name": item.display_name,
             "message": "已加入下载队列",
         })
-        self.download_requests += 1
+        # 统计下载请求数：经 dman_server 实例累计（handler 自身没有该属性）
+        if self.dman_server is not None:
+            self.dman_server.download_requests += 1
 
 
 def _version() -> str:

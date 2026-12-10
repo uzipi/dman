@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "dman 浏览器助手",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "一键把网页链接交给 dman 多连接分段下载器，支持复制链接下载与一键抓取（自动携带真实请求头与 Cookie）",
   "permissions": [
     "contextMenus",
