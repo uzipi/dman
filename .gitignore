@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+*.pyd
+.Python
+build/
+dist/
+*.manifest
+*.spec.bak
+
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# 测试与输出产物
+out/
+out2/
+bench*/
+bench2/
+bench3/
+bench4/
+bench5/
+bench6/
+speedtest/
+speedbench/
+gui_test_out/
+gui_func_out/
+gui_shot_out/
+exe_e2e_out/
+testdata/
+*.dman.json
+.dman_tmp_*
+
+# 界面截图（临时验证用）
+*.png
+!docs/*.png
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 系统
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 日志
+*.log
+
+# WorkBuddy 内部工作区（不随仓库分发）
+.workbuddy/
