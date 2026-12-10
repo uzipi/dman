@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <style>
+    body {
+      width: 320px;
+      margin: 0;
+      padding: 14px;
+      font: 13px/1.6 system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+      color: #1a1a1a;
+    }
+    h1 {
+      margin: 0 0 4px;
+      font-size: 15px;
+    }
+    .ver { color: #888; font-size: 11px; margin-bottom: 12px; }
+    .row { margin-bottom: 10px; }
+    label { display: block; margin-bottom: 4px; color: #555; }
+    input[type=text] {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid #d0d0d0;
+      border-radius: 4px;
+      font: inherit;
+      box-sizing: border-box;
+    }
+    .btns { display: flex; gap: 8px; margin-top: 12px; }
+    button {
+      flex: 1;
+      padding: 7px 10px;
+      border: 1px solid #2f6fed;
+      background: #2f6fed;
+      color: #fff;
+      border-radius: 4px;
+      cursor: pointer;
+      font: inherit;
+    }
+    button.ghost { background: #fff; color: #2f6fed; }
+    button:hover { opacity: .9; }
+    .status {
+      margin-top: 12px;
+      padding: 8px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      display: none;
+    }
+    .status.ok { display: block; background: #e8f5ec; color: #1a7f37; }
+    .status.err { display: block; background: #fdeceb; color: #b42318; }
+    .tasks { margin-top: 12px; max-height: 180px; overflow: auto; }
+    .task {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 0;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 12px;
+    }
+    .task .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .task .st { color: #666; flex-shrink: 0; }
+    a { color: #2f6fed; }
+  </style>
+</head>
+<body>
+  <h1>dman 下载器</h1>
+  <div class="ver" id="ver">多连接分段下载器</div>
+
+  <div class="row">
+    <label>服务地址</label>
+    <input type="text" id="serverUrl" placeholder="http://127.0.0.1:9210">
+  </div>
+  <div class="row">
+    <label>访问令牌</label>
+    <input type="text" id="token" placeholder="在 dman 界面点「浏览器扩展」查看">
+  </div>
+
+  <div class="btns">
+    <button id="save">保存</button>
+    <button id="grab" class="ghost">抓取本页资源</button>
+  </div>
+
+  <div class="status" id="status"></div>
+  <div class="tasks" id="tasks"></div>
+
+  <p style="margin:12px 0 0">
+    <a href="#" id="options">更多设置</a>
+  </p>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -30,9 +30,14 @@ gui_test_out/
 gui_func_out/
 gui_shot_out/
 exe_e2e_out/
+srv_test_out/
+ext_e2e_out/
+v021_out/
+cancel_dbg/
 testdata/
 *.dman.json
 .dman_tmp_*
+.bg_probe_backup.js
 
 # 界面截图（临时验证用）
 *.png

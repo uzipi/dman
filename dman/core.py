@@ -331,6 +331,8 @@ class DownloadTask:
         self.total = 0
         self.error = ""
         self.done_event = threading.Event()
+        # 任务是否已结束（完成或失败）。结束后速度不再计算。
+        self.finished = False
         self.stop_flag = threading.Event()
         # 暂停标志：置位表示暂停，clear 表示恢复
         self.pause_flag = threading.Event()
@@ -677,6 +679,11 @@ class DownloadTask:
 
     @property
     def speed(self) -> float:
+        # 任务结束后速度归零。
+        # 否则「已下载量 ÷ 总耗时」会随耗时继续累加而一路衰减，
+        # 界面上已完成的任务看起来速度还在慢慢往下掉。
+        if self.finished:
+            return 0.0
         el = max(0.001, time.monotonic() - self.started_at)
         return self.downloaded / el
 
@@ -768,6 +775,7 @@ class DownloadTask:
                 t.join(timeout=10)
 
             self._refresh_downloaded()
+            self.finished = True
             if self._all_complete() and not self.error:
                 self.done_event.set()
                 self._save_state()
@@ -777,9 +785,12 @@ class DownloadTask:
             return False
         except Exception as e:
             self.error = str(e)
+            self.finished = True
             self.log(f"[错误] {e}")
             return False
         finally:
+            # 无论正常完成、失败还是被取消，速度都不再计算
+            self.finished = True
             if self._store:
                 self._store.close()
             for cl in self._clients.values():

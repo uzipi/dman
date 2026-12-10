@@ -17,7 +17,41 @@
 - **断点续传** —— 进度落盘，中断后自动从断点继续
 - **暂停 / 继续** —— 暂停保留进度，随时恢复
 - **图形界面** —— 任务列表、托盘常驻、拖拽添加、右键菜单、实时日志
+- **浏览器扩展** —— 复制链接下载、一键抓取，自动携带真实 Cookie
 - **命令行** —— 支持批量下载、限速、代理开关
+
+## 浏览器扩展
+
+扩展能拿到网页的**真实请求头与 Cookie** —— 这是普通下载器做不到的，
+需要登录才能下载的链接也能正常下载。
+
+### 安装
+
+1. 打开扩展管理页
+   - Edge：`edge://extensions`
+   - Chrome：`chrome://extensions`
+2. 打开「开发者模式」
+3. 点「加载解压缩的扩展」，选择 `extension/` 目录
+4. 回到 dman 界面，点右下角「浏览器扩展」查看连接状态
+
+令牌会自动获取，不需要手动填写。
+
+### 用法
+
+| 操作 | 方式 |
+|---|---|
+| 下载单个链接 | 在链接上点右键 →「用 dman 下载此链接」，或点链接旁出现的小箭头按钮 |
+| 批量抓取 | 点扩展图标 →「抓取本页资源」，自动找出页面里的安装包、压缩包、影音文件 |
+| 复制链接 | 右键 →「复制链接地址（交给 dman）」 |
+| 查看进度 | 点扩展图标，能看到 dman 当前的任务列表 |
+
+### 安全设计
+
+- 本地服务只监听 `127.0.0.1`，不对外暴露
+- 令牌由程序启动时随机生成，保存在 `~/.dman/token.txt`
+- 只有**已安装的扩展**能取令牌（网页的 Origin 无法伪造成 `chrome-extension://`）
+- 捕获的请求头仅存在扩展内存中，浏览器关闭即失效
+- 扩展代码中不含任何外部网络请求
 
 ## 快速开始
 
@@ -154,12 +188,19 @@ HTTP 请求的开销，否则不重划。空闲连接数为 0 时也不重划
 
 ```
 dman/
-  core.py         下载内核：Range 探测、分段、动态重划、偏移写入、续传
+  core.py         下载内核：Range 探测、分段、动态重划、偏移写入、续传、暂停
   cli.py          命令行界面
+  server.py       本地服务：接收浏览器扩展的任务
   gui/
     app.py            GUI 入口（中文字体设置、测试钩子）
     mainwindow.py     主窗口、添加对话框、详情窗口、托盘
     manager.py        任务管理层：后台线程、并发调度、暂停/继续
+extension/        浏览器扩展（Chrome / Edge，Manifest V3）
+  manifest.json
+  background.js      捕获请求头、菜单、抓取逻辑
+  content.js         页面内注入下载按钮
+  popup.html/js      扩展弹窗
+  options.html/js    扩展设置页
 dman_gui.py      GUI 启动入口（打包用）
 build.spec       PyInstaller 打包配置
 tools/
@@ -173,9 +214,14 @@ tools/
   speed_bench.py         多连接速度基准
   test_resume2.py        续传验证
   gui_functional_test.py GUI 功能验证（15 项）
-  gui_smoke_test.py      GUI 冒烟测试
+  test_v021.py           界面细节验证（标题版本号、速度停止、列宽拖动）
+  check_extension.py     扩展静态检查（42 项）
+  test_server_api.py     本地服务接口测试（22 项）
+  test_extension_e2e.py  扩展真实浏览器端到端测试（27 项）
   exe_e2e_test.py        打包产物端到端验证
+  build_release.py       一键打包（exe + 扩展 + 使用说明）
   make_icon.py           生成应用图标
+  make_ext_icons.py      生成扩展图标
   window_shot.py         窗口截图（验证真实界面）
 ```
 
@@ -183,11 +229,16 @@ tools/
 
 ```bash
 pip install pyinstaller
-python tools/make_icon.py
-python -m PyInstaller build.spec --noconfirm
+python tools/build_release.py
 ```
 
-产物：`dist/dman.exe`（单文件，约 47MB，含 Python 运行时与 Qt 库，双击即用）。
+产物：
+
+```
+dist/dman.exe          单文件可执行程序（约 48MB，双击即用）
+dist/extension/        浏览器扩展（解压后在浏览器里加载）
+dist/使用说明.txt
+```
 
 ## 测试
 
@@ -212,6 +263,18 @@ python tools/test_resume2.py
 python tools/limited_server.py --root testdata --port 8888 --mode per-conn --conn-kbps 2048
 python tools/gui_functional_test.py
 
+# 界面细节验证
+python tools/test_v021.py
+
+# 本地服务接口验证
+python tools/test_server_api.py
+
+# 扩展静态检查
+python tools/check_extension.py
+
+# 扩展真实浏览器端到端验证（需要 Edge/Chrome）
+python tools/test_extension_e2e.py
+
 # 打包产物端到端验证
 python tools/exe_e2e_test.py
 ```
@@ -222,7 +285,8 @@ python tools/exe_e2e_test.py
 
 ## 版本
 
-0.2.0 —— 图形界面版（PySide6）+ 命令行版 + 打包产物
+0.2.1 —— 标题栏显示版本号、修复已完成任务速度仍在变化、表格列宽可自由拖动、
+新增浏览器扩展（复制链接下载 / 一键抓取 / 携带真实 Cookie）
 
 ## 许可证
 

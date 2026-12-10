@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>dman 扩展设置</title>
+  <style>
+    body {
+      max-width: 620px;
+      margin: 40px auto;
+      padding: 0 20px 40px;
+      font: 14px/1.7 system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+      color: #1a1a1a;
+    }
+    h1 { font-size: 20px; margin-bottom: 4px; }
+    h2 { font-size: 15px; margin-top: 28px; }
+    .field { margin-bottom: 14px; }
+    label { display: block; margin-bottom: 5px; font-weight: 600; }
+    .hint { color: #666; font-size: 12px; margin-top: 4px; }
+    input[type=text] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #d0d0d0;
+      border-radius: 4px;
+      font: inherit;
+      box-sizing: border-box;
+    }
+    .check { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .check label { margin: 0; font-weight: normal; }
+    button {
+      padding: 8px 18px;
+      border: 1px solid #2f6fed;
+      background: #2f6fed;
+      color: #fff;
+      border-radius: 4px;
+      cursor: pointer;
+      font: inherit;
+    }
+    .msg { margin-left: 12px; color: #1a7f37; }
+    .msg.err { color: #b42318; }
+    ol { padding-left: 22px; }
+    li { margin-bottom: 6px; }
+    code {
+      background: #f4f4f4;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-size: 13px;
+    }
+    .box {
+      padding: 12px 14px;
+      background: #f7f8fa;
+      border-radius: 6px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h1>dman 浏览器助手 · 设置</h1>
+  <p style="color:#666">配合 dman 桌面程序使用。扩展负责拿到网页真实的请求头与 Cookie，
+  桌面程序负责实际下载。</p>
+
+  <h2>连接桌面程序</h2>
+  <div class="field">
+    <label for="serverUrl">服务地址</label>
+    <input type="text" id="serverUrl" placeholder="http://127.0.0.1:9210">
+    <div class="hint">桌面程序默认监听 127.0.0.1:9210</div>
+  </div>
+  <div class="field">
+    <label for="token">访问令牌</label>
+    <input type="text" id="token" placeholder="在 dman 界面点右下角「浏览器扩展」查看">
+    <div class="hint">令牌用于防止网页冒充扩展发起下载，请勿公开分享</div>
+  </div>
+  <div class="check">
+    <input type="checkbox" id="enabled">
+    <label for="enabled">启用扩展功能</label>
+  </div>
+  <div class="check">
+    <input type="checkbox" id="autoCapture">
+    <label for="autoCapture">自动捕获网页请求头（用于携带 Cookie）</label>
+  </div>
+  <div class="hint" style="margin-bottom:14px">
+    关闭后，扩展不会记录请求头，此时下载可能因缺少 Cookie 而失败。
+  </div>
+
+  <button id="save">保存设置</button>
+  <span class="msg" id="msg"></span>
+
+  <h2>使用方法</h2>
+  <div class="box">
+    <ol>
+      <li>确认桌面程序 dman 已启动</li>
+      <li>在桌面程序右下角点「浏览器扩展」，复制访问令牌填到上面</li>
+      <li>保存设置</li>
+    </ol>
+  </div>
+
+  <h2>功能</h2>
+  <div class="box">
+    <ol>
+      <li><strong>复制链接下载</strong> —— 在网页链接上点右键，选「用 dman 下载此链接」，
+          或页面链接旁会出现的小箭头按钮</li>
+      <li><strong>一键抓取</strong> —— 点扩展图标 →「抓取本页资源」，
+          会自动找出页面里的安装包、压缩包、影音文件等并批量提交</li>
+      <li><strong>真实请求头</strong> —— 需要登录才能下载的链接，
+          扩展会自动带上浏览器的 Cookie 与 Referer</li>
+    </ol>
+  </div>
+
+  <h2>安全说明</h2>
+  <div class="box">
+    扩展只在<b>本机</b>工作，所有数据（网址、请求头、Cookie）都发给
+    <code>127.0.0.1</code> 上的桌面程序，不会上传到任何外部服务器。
+    捕获的请求头仅保存在内存中，浏览器关闭即失效。
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

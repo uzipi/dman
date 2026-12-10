@@ -40,6 +40,8 @@ class TaskItem:
     referer: str = ""
     user_agent: str = ""
     dynamic: bool = True
+    # 浏览器扩展传来的真实请求头（含 Cookie），普通场景为空
+    extra_headers: dict = field(default_factory=dict)
 
     state: str = TaskState.QUEUED
     total: int = 0
@@ -97,12 +99,14 @@ class TaskManager:
         self._next_id = 1
         self._lock = threading.Lock()
         self._stopping = False
+        # 默认保存目录，可由外部（界面或本地服务）修改
+        self.default_out_dir = os.path.join(os.path.expanduser("~"), "Downloads")
 
     # ------------------------------------------------------------ 增删查
 
     def add(self, url: str, out_dir: str, out_name: str = "", connections: int = 8,
             rate: int = 0, referer: str = "", user_agent: str = "",
-            dynamic: bool = True) -> TaskItem:
+            dynamic: bool = True, extra_headers: Optional[dict] = None) -> TaskItem:
         with self._lock:
             tid = self._next_id
             self._next_id += 1
@@ -110,6 +114,7 @@ class TaskManager:
                 task_id=tid, url=url, out_dir=out_dir, out_name=out_name,
                 connections=connections, rate=rate, referer=referer,
                 user_agent=user_agent, dynamic=dynamic,
+                extra_headers=dict(extra_headers or {}),
             )
             self._tasks[tid] = item
             self._order.append(tid)
@@ -245,7 +250,7 @@ class TaskManager:
     def _launch(self, item: TaskItem) -> None:
         item.state = TaskState.RUNNING
         item.error = ""
-        headers = {}
+        headers = dict(item.extra_headers)
         if item.referer:
             headers["Referer"] = item.referer
         if item.user_agent:

@@ -1,0 +1,88 @@
+"""打包脚本：生成 exe，并把浏览器扩展一起放到 dist 目录。
+
+用法：
+    python tools/build_release.py
+
+产物：
+    dist/dman.exe            单文件可执行程序
+    dist/extension/          浏览器扩展（解压后在浏览器里加载）
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DIST = os.path.join(ROOT, "dist")
+
+
+def run(cmd, cwd=ROOT):
+    print(f"  $ {cmd}")
+    r = subprocess.run(cmd, cwd=cwd, shell=True)
+    if r.returncode != 0:
+        print("失败")
+        sys.exit(r.returncode)
+
+
+def main() -> int:
+    print("=== 1. 生成图标 ===")
+    run(f"{sys.executable} tools/make_icon.py")
+    run(f"{sys.executable} tools/make_ext_icons.py")
+
+    print("\n=== 2. 打包 exe ===")
+    run(f"{sys.executable} -m PyInstaller build.spec --noconfirm --clean")
+
+    print("\n=== 3. 复制浏览器扩展 ===")
+    ext_src = os.path.join(ROOT, "extension")
+    ext_dst = os.path.join(DIST, "extension")
+    if os.path.isdir(ext_dst):
+        shutil.rmtree(ext_dst)
+    shutil.copytree(ext_src, ext_dst)
+    print(f"  extension/ → {ext_dst}")
+
+    print("\n=== 4. 生成使用说明 ===")
+    readme = """dman 下载器 v0.2.1
+========================
+
+一、启动程序
+   双击 dman.exe 即可，无需安装 Python。
+
+二、浏览器扩展（可选）
+   1. 打开 Edge 或 Chrome 的扩展管理页
+      Edge：edge://extensions
+      Chrome：chrome://extensions
+   2. 打开「开发者模式」
+   3. 点「加载解压缩的扩展」，选择本目录下的 extension 文件夹
+   4. 回到 dman 界面，右下角点「浏览器扩展」，按提示连接
+      （令牌会自动获取，无需手动填写）
+
+三、扩展能做什么
+   · 在链接上点右键 →「用 dman 下载此链接」
+   · 页面链接旁会出现小箭头按钮，点它即可下载
+   · 点扩展图标 →「抓取本页资源」，批量找出页面里的安装包等
+   · 需要登录才能下载的链接，会自动带上浏览器的 Cookie
+
+四、命令行用法
+   dman.exe <网址> -c 8 -d D:\\downloads
+   dman.exe -i urls.txt -d D:\\downloads
+"""
+    with open(os.path.join(DIST, "使用说明.txt"), "w", encoding="utf-8") as f:
+        f.write(readme)
+    print("  使用说明.txt")
+
+    print("\n=== 完成 ===")
+    for f in sorted(os.listdir(DIST)):
+        p = os.path.join(DIST, f)
+        if os.path.isdir(p):
+            n = sum(len(fs) for _, _, fs in os.walk(p))
+            print(f"  {f}/  ({n} 个文件)")
+        else:
+            print(f"  {f}  {os.path.getsize(p)/1048576:.1f}MB")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

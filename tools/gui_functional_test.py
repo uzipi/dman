@@ -47,7 +47,10 @@ def main() -> int:
     os.makedirs(OUT, exist_ok=True)
 
     print("=== 1. 添加任务 ===")
-    win.manager.add(url=SLOW, out_dir=OUT, connections=4)
+    # 每个阶段用独立子目录，避免同名文件的状态文件互相干扰
+    out_a = os.path.join(OUT, "a")
+    os.makedirs(out_a, exist_ok=True)
+    win.manager.add(url=SLOW, out_dir=out_a, connections=4)
     check("任务已添加", len(win.manager.all_tasks()) == 1)
     win._refresh_table()
     check("表格行数同步", win.table.rowCount() == 1)
@@ -75,7 +78,9 @@ def main() -> int:
     check("继续后进度恢复增长", d3 > d2, f"{d2} → {d3}")
 
     print("\n=== 3. 取消任务 ===")
-    win.manager.add(url=SLOW, out_dir=OUT, connections=4)
+    out_c = os.path.join(OUT, "c")
+    os.makedirs(out_c, exist_ok=True)
+    win.manager.add(url=SLOW, out_dir=out_c, connections=4)
     pump(app, win, 0.5)
     t2 = win.manager.all_tasks()[-1]
     win.manager.cancel(t2.task_id)

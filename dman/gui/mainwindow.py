@@ -34,9 +34,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import __version__
+from ..server import get_token_path
 from .manager import TaskItem, TaskManager, TaskState
 
 APP_NAME = "dman 下载器"
+# 窗口标题带上版本号，方便确认跑的是哪个版本
+APP_TITLE = f"{APP_NAME} v{__version__}"
 
 COL_NAME, COL_SIZE, COL_PROGRESS, COL_SPEED, COL_STATE, COL_PATH = range(6)
 
@@ -269,12 +273,58 @@ class DropTable(QTableWidget):
             super().dropEvent(event)
 
 
+class ExtensionInfoDialog(QDialog):
+    """显示本地服务地址与访问令牌，并给出扩展连接方法。"""
+
+    def __init__(self, server, error: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("浏览器扩展连接信息")
+        self.setMinimumWidth(560)
+
+        lay = QVBoxLayout()
+
+        if server is None:
+            warn = QLabel(f"本地服务未能启动：{error or '未知原因'}\n\n"
+                          "请检查端口是否被占用，或关闭占用该端口的程序后重启 dman。")
+            warn.setWordWrap(True)
+            warn.setStyleSheet("color: #b42318;")
+            lay.addWidget(warn)
+        else:
+            head = QLabel("把下面的地址与令牌填进浏览器扩展的设置里，即可使用"
+                          "「复制链接下载」和「一键抓取」。")
+            head.setWordWrap(True)
+            lay.addWidget(head)
+
+            for label, value in (("服务地址", server.url), ("访问令牌", server.token)):
+                row = QHBoxLayout()
+                lb = QLabel(label)
+                lb.setFixedWidth(60)
+                edit = QLineEdit(value)
+                edit.setReadOnly(True)
+                row.addWidget(lb)
+                row.addWidget(edit, 1)
+                lay.addLayout(row)
+
+            token_path = get_token_path()
+            tip = QLabel(f"令牌保存在：{token_path}\n"
+                          "令牌用于防止网页冒充扩展发起下载，请勿公开分享。")
+            tip.setWordWrap(True)
+            tip.setStyleSheet("color: #666;")
+            lay.addWidget(tip)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Close)
+        buttons.rejected.connect(self.reject)
+        buttons.accepted.connect(self.accept)
+        lay.addWidget(buttons)
+        self.setLayout(lay)
+
+
 class MainWindow(QMainWindow):
     """主窗口。"""
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(APP_NAME)
+        self.setWindowTitle(APP_TITLE)
         self.resize(1040, 620)
 
         self.icon = make_app_icon()
@@ -297,6 +347,25 @@ class MainWindow(QMainWindow):
         self._timer.start(500)
 
         self.out_dir = os.path.join(os.path.expanduser("~"), "Downloads")
+        self.manager.default_out_dir = self.out_dir
+
+        # 启动本地服务，供浏览器扩展把任务送进来
+        self.server = None
+        self.server_error = ""
+        self._start_server()
+
+    def _start_server(self):
+        """开启本地服务，浏览器扩展通过它下发下载任务。"""
+        from ..server import DmanServer
+        try:
+            srv = DmanServer(self.manager)
+            if srv.start():
+                self.server = srv
+                self.manager.default_out_dir = self.out_dir
+            else:
+                self.server_error = "端口被占用"
+        except Exception as e:
+            self.server_error = str(e)
 
     # ------------------------------------------------------------ 构建界面
 
@@ -354,14 +423,18 @@ class MainWindow(QMainWindow):
         self.setAcceptDrops(True)
         self.table.setAcceptDrops(True)
         h = self.table.horizontalHeader()
-        h.setSectionResizeMode(COL_NAME, QHeaderView.Interactive)
-        h.setSectionResizeMode(COL_SIZE, QHeaderView.ResizeToContents)
-        h.setSectionResizeMode(COL_PROGRESS, QHeaderView.Fixed)
-        h.setSectionResizeMode(COL_SPEED, QHeaderView.ResizeToContents)
-        h.setSectionResizeMode(COL_STATE, QHeaderView.ResizeToContents)
-        h.setSectionResizeMode(COL_PATH, QHeaderView.Stretch)
+        # 所有列都用 Interactive —— 用户可以自由拖动调整宽度。
+        # ResizeToContents / Fixed / Stretch 模式下表头分隔条都不可拖动。
+        # 窗口变宽时最后一列自动补足余量（setStretchLastSection）。
+        for col in (COL_NAME, COL_SIZE, COL_PROGRESS, COL_SPEED, COL_STATE, COL_PATH):
+            h.setSectionResizeMode(col, QHeaderView.Interactive)
+        h.setStretchLastSection(True)
         self.table.setColumnWidth(COL_NAME, 240)
+        self.table.setColumnWidth(COL_SIZE, 130)
         self.table.setColumnWidth(COL_PROGRESS, 180)
+        self.table.setColumnWidth(COL_SPEED, 130)
+        self.table.setColumnWidth(COL_STATE, 100)
+        self.table.setColumnWidth(COL_PATH, 320)
         root.addWidget(self.table, 1)
 
         # 底部状态栏
@@ -371,6 +444,10 @@ class MainWindow(QMainWindow):
         bottom.addStretch(1)
         self.summary = QLabel("")
         bottom.addWidget(self.summary)
+        self.btn_ext = QPushButton("浏览器扩展")
+        self.btn_ext.setToolTip("查看本地服务地址与访问令牌，用于连接浏览器扩展")
+        self.btn_ext.clicked.connect(self._on_extension_info)
+        bottom.addWidget(self.btn_ext)
         root.addLayout(bottom)
 
     def _build_tray(self):
@@ -513,6 +590,10 @@ class MainWindow(QMainWindow):
         dlg.show()
         dlg.raise_()
         dlg.activateWindow()
+
+    def _on_extension_info(self):
+        dlg = ExtensionInfoDialog(self.server, self.server_error, self)
+        dlg.exec()
 
     def _on_open_folder(self):
         rows = self._selected_rows()
