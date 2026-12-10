@@ -216,6 +216,14 @@ python tools/gui_functional_test.py
 python tools/exe_e2e_test.py
 ```
 
+## 贡献
+
+欢迎参与改进，详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
 ## 版本
 
 0.2.0 —— 图形界面版（PySide6）+ 命令行版 + 打包产物
+
+## 许可证
+
+[MIT](LICENSE)
